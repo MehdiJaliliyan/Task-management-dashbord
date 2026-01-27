@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Document</title>
+    <style>
+      :root {
+        --bg-color-primary: linear-gradient(135deg, #3b82f6 0%, #9333ea 100%);
+
+        --bg-primary: #f8fafc;
+        --bg-secondary: #e2e8f0;
+        --bg-card: #ffffff;
+        --bg-hover: #f1f5f9;
+        --border-color: #e2e8f0;
+        --text-primary: #1e293b;
+        --text-secondary: #64748b;
+        --text-muted: #94a3b8;
+        --shadow: rgba(0, 0, 0, 0.05);
+        --task-completed-bg: #f8fafc;
+        --stat-total-bg: #f8fafc;
+        --stat-completed-bg: #f0fdf4;
+        --stat-pending-bg: #eff6ff;
+        --circle-bg: #e2e8f0;
+      }
+
+      * {
+        padding: 0;
+        margin: 0;
+        box-sizing: border-box;
+      }
+      body {
+        background: #adadad;
+      }
+      .add-task-popup {
+        background: var(--bg-card);
+        width: 25rem;
+        padding: 2rem;
+        border-radius: 16px;
+        border: 1px solid var(--border-color);
+        box-shadow: 0 1px 3px var(--shadow);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1rem;
+        position: absolute;
+        top: 18rem ;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+      .task-input {
+        border: none;
+        outline: none;
+        font-size: 1.5rem;
+        width: 100%;
+        height: 3rem;
+        text-align: center;
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+      }
+
+      .subject {
+        display: inline-block;
+        padding: 0.5rem 1rem;
+        color: #64748b;
+        border: none;
+        border-radius: 8px;
+        font-size: 1.2rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+
+      .subject:hover{
+        background: var(--bg-hover);
+      }
+
+      .task-btn{
+        width: 7rem;
+        padding: .2rem 0;
+        font-size: 1.5rem;
+        border-radius: 8px;
+        border: none;
+        cursor: pointer;
+      }
+
+      .task-btn.done{
+        background: var(--bg-color-primary);
+        color: white;
+        margin-left: 2rem;
+      }
+
+      .task-btn.cancel{
+        background: transparent;
+        outline: 1px solid #3b82f6;
+        color: var(--text-secondary);
+      }
+
+      .cover{
+        width: 100vw;
+        height: 100vh;
+        position: absolute;
+        top: 0;
+        right: 0;
+        mix-blend-mode: normal;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="add-task-popup">
+      <input type="text" class="task-input" placeholder="وظیفه خود را بنویسد" />
+      <div class="task-subject">
+        <span class="subject">کاری</span>
+        <span class="subject">شخصی</span>
+        <span class="subject">مطالعه</span>
+        <span class="subject">ورزش</span>
+      </div>
+      <div class="ok-can">
+        <button class="task-btn done">تمام</button>
+        <button class="task-btn cancel">لغو</button>
+      </div>
+    </div>
+  </body>
+</html>

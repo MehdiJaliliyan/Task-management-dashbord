@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="styles/style.css" />
+
+    <title>Task Manager UI</title>
+  </head>
+  <body>
+    <div class="cover">
+      <header>
+        <div class="header-content">
+          <div class="header">
+            <div class="logo">
+              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path
+                  d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  fill="none"
+                />
+              </svg>
+            </div>
+            <h1>مدیریت وظایف</h1>
+          </div>
+          <div>
+            <button class="theme-toggle" aria-label="تغییر تم">
+              <svg
+                class="moon-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path
+                  d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"
+                ></path>
+              </svg>
+              <svg
+                class="sun-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <circle cx="12" cy="12" r="5"></circle>
+                <line x1="12" y1="1" x2="12" y2="3"></line>
+                <line x1="12" y1="21" x2="12" y2="23"></line>
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                <line x1="1" y1="12" x2="3" y2="12"></line>
+                <line x1="21" y1="12" x2="23" y2="12"></line>
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div class="container">
+        <div class="search-add-section">
+          <div class="search-add-row">
+            <button class="add-button">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              افزودن وظیفه
+            </button>
+            <div class="search-box">
+              <!-- <svg
+              class="search-icon"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.35-4.35"></path>
+            </svg> -->
+              <input
+                type="text"
+                class="search-input"
+                placeholder="جستجو وظایف..."
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="navigation">
+          <div class="nav-content">
+            <div class="nav-group">
+              <button class="nav-button active">همه</button>
+              <button class="nav-button">کاری</button>
+              <button class="nav-button">شخصی</button>
+              <button class="nav-button">مطالعه</button>
+              <button class="nav-button">ورزش</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="main-grid">
+          <div class="tasks-section">
+            <div class="tasks-header">
+              <h2 class="tasks-title">لیست وظایف</h2>
+              <div class="filter-btns">
+                <span class="filter-btn active" id="all">همه</span>
+                <span class="filter-btn" id="done">انجامشده</span>
+                <span class="filter-btn" id="inprogress" >درانتظار</span>
+              </div>
+            </div>
+            <div class="task-list"></div>
+          </div>
+
+          <div class="chart-section">
+            <div class="chart-header">
+              <svg
+                class="chart-icon"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <line x1="18" y1="20" x2="18" y2="10"></line>
+                <line x1="12" y1="20" x2="12" y2="4"></line>
+                <line x1="6" y1="20" x2="6" y2="14"></line>
+              </svg>
+              <h2 class="chart-title">آمار پیشرفت</h2>
+            </div>
+            <div class="chart-content">
+              <div>
+                <div class="progress-circle">
+                  <svg width="120" height="120">
+                    <circle cx="60" cy="60" r="52.5" class="circle-bg" />
+                    <circle cx="60" cy="60" r="52.5" class="circle-progress" />
+                  </svg>
+                  <div class="progress-text">75%</div>
+                </div>
+                <p class="progress-label">نرخ تکمیل وظایف</p>
+              </div>
+            </div>
+            <div class="stats-list">
+              <div class="stat-item total">
+                <span class="stat-label">کل وظایف</span>
+                <span class="stat-value" id="total">5</span>
+              </div>
+              <div class="stat-item completed">
+                <span class="stat-label">انجام شده</span>
+                <span class="stat-value" id="completed">1</span>
+              </div>
+              <div class="stat-item pending">
+                <span class="stat-label">در انتظار</span>
+                <span class="stat-value" id="pending">4</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="popup-container">
+      <div class="add-task-popup">
+        <input
+          type="text"
+          class="task-input"
+          placeholder="وظیفه خود را بنویسد"
+        />
+        <div class="task-subject">
+          <span class="subject" id="work">کاری</span>
+          <span class="subject" id="personal">شخصی</span>
+          <span class="subject" id="read">مطالعه</span>
+          <span class="subject" id="workout">ورزش</span>
+        </div>
+        <div class="ok-can">
+          <button class="task-btn done">تمام</button>
+          <button class="task-btn cancel">لغو</button>
+        </div>
+      </div>
+    </div>
+    <div class="popup-container-edit">
+      <div class="edit-task-popup">
+        <input type="text" class="task-input-edit" placeholder="ادیت وظیفه" />
+        <div class="task-subject">
+          <span class="subject-edit">کاری</span>
+          <span class="subject-edit">شخصی</span>
+          <span class="subject-edit">مطالعه</span>
+          <span class="subject-edit">ورزش</span>
+        </div>
+        <div class="ok-can">
+          <button class="task-btn edit-done">تمام</button>
+          <button class="task-btn edit-cancel">لغو</button>
+        </div>
+      </div>
+    </div>
+    <!-- <script src="https://cdn.jsdelivr.net/npm/chart.js"></script> -->
+    <script src="src/script.js"></script>
+  </body>
+</html>
