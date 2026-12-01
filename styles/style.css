@@ -5,10 +5,12 @@
 }
 @font-face {
   font-family: "vazir font";
-  src: url("../font/Vazir-Light.eot") format("opentype");
-  src: url("../font/Vazir-Light.ttf") format("opentype");
-  src: url("../font/Vazir-Light.woff") format("opentype");
-  src: url("../font/Vazir-Light.woff2") format("opentype");
+  src: url("../font/Vazir-Light.woff2") format("woff2"),
+    url("../font/Vazir-Light.woff") format("woff"),
+    url("../font/Vazir-Light.ttf") format("truetype");
+}
+body {
+  font-family: "vazir font", Tahoma, sans-serif;
 }
 :root {
   --bg-color-primary: linear-gradient(135deg, #3b82f6 0%, #9333ea 100%);
