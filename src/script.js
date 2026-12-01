@@ -56,14 +56,32 @@ cancelBtn.addEventListener("click", () => {
   clearSubjectBtn();
   taskInput.value = "";
 });
+// escape HTML to prevent XSS when rendering user input
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 // add button
 doneBtn.addEventListener("click", () => {
-  const value = taskInput.value;
-  const [subject] = subjects.filter((e) => e.classList[1] === "select");
+  const value = taskInput.value.trim();
+  if (value.length < 3) {
+    alert("عنوان وظیفه باید حداقل ۳ کاراکتر باشد.");
+    return;
+  }
+  const selected = subjects.find((e) => e.classList.contains("select"));
+  if (!selected) {
+    alert("لطفاً یک دسته انتخاب کنید.");
+    return;
+  }
   const newTask = {
     id: new Date().getTime(),
     text: value,
-    subject: subject.innerText,
+    subject: selected.innerText,
     status: "inprogress",
     createAt: new Date().toISOString(),
   };
@@ -142,10 +160,10 @@ const displayTasks = () => {
         : ""
     }</div>
     <div class="task-content">
-      <div class="task-title ${task.status === "done" ? "checked" : ""}">${
+      <div class="task-title ${task.status === "done" ? "checked" : ""}">${escapeHtml(
       task.text
-    }</div>
-      <span class="task-category">${task.subject}</span>
+    )}</div>
+      <span class="task-category">${escapeHtml(task.subject)}</span>
     </div>
     <div class="task-actions">
       <button class="action-button edit" title="ویرایش وظیفه" onclick="editTask(this)">
@@ -215,33 +233,59 @@ const editCancelBtn = document.querySelector(".edit-cancel");
 const subjectEdit = [...document.querySelectorAll(".subject-edit")];
 const editInput = document.querySelector(".task-input-edit");
 
+let editAbortController = null;
+
 function editTask(task) {
   let tasks = getTasks();
   let currentTaskIndex = tasks.findIndex(
     (t) => t.id === +task.parentElement.parentElement.id
   );
+  if (currentTaskIndex === -1) return;
+
   editTaskCart.style.display = "block";
   cover.classList.add("disabled");
   editInput.value = tasks[currentTaskIndex].text;
+  clearSubjectEditBtn();
   subjectEdit.forEach((s) => {
-    if (s.innerHTML === tasks[currentTaskIndex].subject) {
+    if (s.innerText === tasks[currentTaskIndex].subject) {
       s.classList.add("select");
     }
   });
-  editDoneBtn.addEventListener("click", () => {
-    tasks[currentTaskIndex].text = editInput.value;
-    tasks[currentTaskIndex].subject = subjectEdit.find(
-      (e) => e.classList[1] === "select"
-    ).innerText;
 
-    saveTasks(tasks);
-    displayTasks();
+  // remove previously attached listeners to avoid stacking handlers
+  if (editAbortController) editAbortController.abort();
+  editAbortController = new AbortController();
+  const signal = editAbortController.signal;
 
-    clearSubjectEditBtn();
-    editInput.value = "";
-    editTaskCart.style.display = "none";
-    cover.classList.remove("disabled");
-  });
+  editDoneBtn.addEventListener(
+    "click",
+    () => {
+      const value = editInput.value.trim();
+      if (value.length < 3) {
+        alert("عنوان وظیفه باید حداقل ۳ کاراکتر باشد.");
+        return;
+      }
+      const selectedSubject = subjectEdit.find((e) =>
+        e.classList.contains("select")
+      );
+      if (!selectedSubject) {
+        alert("لطفاً یک دسته انتخاب کنید.");
+        return;
+      }
+
+      tasks[currentTaskIndex].text = value;
+      tasks[currentTaskIndex].subject = selectedSubject.innerText;
+
+      saveTasks(tasks);
+      displayTasks();
+
+      clearSubjectEditBtn();
+      editInput.value = "";
+      editTaskCart.style.display = "none";
+      cover.classList.remove("disabled");
+    },
+    { signal }
+  );
   chartHandler();
 }
 
