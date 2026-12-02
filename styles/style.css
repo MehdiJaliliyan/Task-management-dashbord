@@ -740,3 +740,207 @@ h1 {
     gap: 1.5rem;
   }
 }
+
+/* ===== New features: due date, custom categories, toast, backup ===== */
+
+.task-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.task-due {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--bg-hover, #f1f5f9);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.task-due.due-overdue {
+  background: #fee2e2;
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.task-due.due-soon {
+  background: #fef3c7;
+  color: #b45309;
+  font-weight: 500;
+}
+
+.task-due.due-done {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+.field-label {
+  align-self: flex-start;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.due-input,
+.due-input-edit {
+  width: 100%;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 0.4rem 0.75rem;
+  font-family: inherit;
+  font-size: 1rem;
+  background: transparent;
+  color: var(--text-primary);
+  outline: none;
+}
+
+.subjects-add,
+.subjects-edit {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem;
+}
+
+.new-cat-row {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.new-cat-input {
+  flex: 1;
+  border: 1px dashed #94a3b8;
+  border-radius: 12px;
+  padding: 0.4rem 0.75rem;
+  font-family: inherit;
+  font-size: 0.95rem;
+  background: transparent;
+  color: var(--text-primary);
+  outline: none;
+}
+
+.new-cat-input:focus {
+  border-color: var(--bg-color-primary);
+}
+
+.add-cat-btn {
+  width: auto !important;
+  padding: 0.4rem 1rem !important;
+  font-size: 1rem !important;
+  background: transparent;
+  outline: 1px solid var(--bg-color-primary);
+  color: var(--bg-color-primary);
+}
+
+.empty-state {
+  text-align: center;
+  color: var(--text-secondary);
+  padding: 2rem 0;
+  font-size: 1rem;
+}
+
+.backup-bar {
+  position: fixed;
+  bottom: 1rem;
+  inset-inline-start: 1rem;
+  display: flex;
+  gap: 0.5rem;
+  z-index: 5;
+}
+
+.backup-btn {
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 0.4rem 1rem;
+  font-family: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  transition: all 0.2s ease;
+}
+
+.backup-btn:hover {
+  color: var(--bg-color-primary);
+  border-color: var(--bg-color-primary);
+}
+
+.toast-container {
+  position: fixed;
+  bottom: 1.25rem;
+  inset-inline-end: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  z-index: 100;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-inline-start: 4px solid #3b82f6;
+  border-radius: 10px;
+  padding: 0.6rem 1rem;
+  font-size: 0.95rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  animation: toast-in 0.25s ease;
+  max-width: 22rem;
+}
+
+.toast-success {
+  border-inline-start-color: #16a34a;
+}
+
+.toast-error {
+  border-inline-start-color: #dc2626;
+}
+
+.toast.hide {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: all 0.3s ease;
+}
+
+.toast-action {
+  border: none;
+  background: var(--bg-color-primary);
+  color: #fff;
+  border-radius: 8px;
+  padding: 0.25rem 0.75rem;
+  font-family: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dark-theme .task-due {
+  background: #1e293b;
+}
+
+.dark-theme .task-due.due-overdue {
+  background: #450a0a;
+  color: #fca5a5;
+}
+
+.dark-theme .task-due.due-soon {
+  background: #451a03;
+  color: #fcd34d;
+}
