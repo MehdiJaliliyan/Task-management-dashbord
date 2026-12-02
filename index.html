@@ -101,11 +101,8 @@
         <div class="navigation">
           <div class="nav-content">
             <div class="nav-group">
-              <button class="nav-button active">همه</button>
-              <button class="nav-button">کاری</button>
-              <button class="nav-button">شخصی</button>
-              <button class="nav-button">مطالعه</button>
-              <button class="nav-button">ورزش</button>
+              <button class="nav-button all active">همه</button>
+              <!-- category buttons are rendered dynamically from localStorage -->
             </div>
           </div>
         </div>
@@ -175,13 +172,20 @@
         <input
           type="text"
           class="task-input"
-          placeholder="وظیفه خود را بنویسد"
+          placeholder="وظیفه خود را بنویسید"
         />
-        <div class="task-subject">
-          <span class="subject" id="work">کاری</span>
-          <span class="subject" id="personal">شخصی</span>
-          <span class="subject" id="read">مطالعه</span>
-          <span class="subject" id="workout">ورزش</span>
+        <label class="field-label">تاریخ سررسید (اختیاری)</label>
+        <input type="date" class="due-input" />
+        <div class="task-subject subjects-add">
+          <!-- category chips rendered dynamically -->
+        </div>
+        <div class="new-cat-row">
+          <input
+            type="text"
+            class="new-cat-input"
+            placeholder="دسته جدید (حداقل ۳ کاراکتر)"
+          />
+          <button class="task-btn add-cat-btn">+ دسته</button>
         </div>
         <div class="ok-can">
           <button class="task-btn done">تمام</button>
@@ -191,12 +195,11 @@
     </div>
     <div class="popup-container-edit">
       <div class="edit-task-popup">
-        <input type="text" class="task-input-edit" placeholder="ادیت وظیفه" />
-        <div class="task-subject">
-          <span class="subject-edit">کاری</span>
-          <span class="subject-edit">شخصی</span>
-          <span class="subject-edit">مطالعه</span>
-          <span class="subject-edit">ورزش</span>
+        <input type="text" class="task-input-edit" placeholder="ویرایش وظیفه" />
+        <label class="field-label">تاریخ سررسید (اختیاری)</label>
+        <input type="date" class="due-input-edit" />
+        <div class="task-subject subjects-edit">
+          <!-- category chips rendered dynamically -->
         </div>
         <div class="ok-can">
           <button class="task-btn edit-done">تمام</button>
@@ -204,7 +207,18 @@
         </div>
       </div>
     </div>
+    <div class="backup-bar">
+      <button class="backup-btn backup-download" title="دانلود پشتیبان JSON">
+        ⬇ پشتیبان‌گیری
+      </button>
+      <button class="backup-btn backup-restore-btn" title="بازیابی از فایل پشتیبان">
+        ⬆ بازیابی
+      </button>
+      <input type="file" class="backup-restore" accept="application/json,.json" hidden />
+    </div>
+    <div class="toast-container"></div>
     <!-- <script src="https://cdn.jsdelivr.net/npm/chart.js"></script> -->
+    <script src="src/utils.js"></script>
     <script src="src/script.js"></script>
   </body>
 </html>

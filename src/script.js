@@ -6,23 +6,22 @@ const cancelBtn = document.querySelector(".cancel");
 const doneBtn = document.querySelector(".done");
 const cover = document.querySelector(".cover");
 const taskList = document.querySelector(".task-list");
-const subjects = [...document.getElementsByClassName("subject")];
 const taskInput = document.querySelector(".task-input");
+const dueInput = document.querySelector(".due-input");
+const subjectsWrap = document.querySelector(".subjects-add");
+const subjectsEditWrap = document.querySelector(".subjects-edit");
+const newCatInput = document.querySelector(".new-cat-input");
+const addCatBtn = document.querySelector(".add-cat-btn");
 
 let filterValue = 0;
-let navbarValue = 0;
+let navbarValue = "";
 let searchInputValue = "";
 
 // dark theme toggle
 themeToggle.addEventListener("click", () => {
   const theme = getTheme();
-  if (theme === 1 || theme === "1") {
-    saveTheme(0);
-    setTheme();
-  } else {
-    saveTheme(1);
-    setTheme();
-  }
+  saveTheme(theme === 1 || theme === "1" ? 0 : 1);
+  setTheme();
 });
 
 function setTheme() {
@@ -37,165 +36,214 @@ function setTheme() {
 setTheme();
 
 function saveTheme(theme) {
-  localStorage.setItem("theme-dashboard", JSON.stringify(theme));
+  try {
+    localStorage.setItem("theme-dashboard", JSON.stringify(theme));
+  } catch (e) {
+    showToast("ذخیره‌سازی ناموفق بود (localStorage پر یا غیرقابل دسترس).", "error");
+  }
 }
 
 function getTheme() {
-  return JSON.parse(localStorage.getItem("theme-dashboard")) || [];
+  try {
+    return JSON.parse(localStorage.getItem("theme-dashboard")) || [];
+  } catch (e) {
+    return [];
+  }
 }
+
+// ---------- Categories (dynamic chips in popups + navbar) ----------
+function rebuildCategoryUI() {
+  // popup chips — re-query live node lists after rebuilding
+  subjectsWrap.innerHTML = "";
+  renderSubjectChips(subjectsWrap, "subject");
+  subjectsEditWrap.innerHTML = "";
+  renderSubjectChips(subjectsEditWrap, "subject-edit");
+  bindChipSelection(subjectsWrap, ".subject");
+  bindChipSelection(subjectsEditWrap, ".subject-edit");
+  buildNavbarCategories();
+}
+
+// Event delegation for chip selection (no per-chip listeners to stack)
+function bindChipSelection(container, selector) {
+  container.onclick = (e) => {
+    const chip = e.target.closest(selector);
+    if (!chip) return;
+    container.querySelectorAll(".select").forEach((el) => el.classList.remove("select"));
+    chip.classList.add("select");
+  };
+}
+
+function selectedChipText(container, selector) {
+  const sel = container.querySelector(`${selector}.select`);
+  return sel ? sel.textContent.trim() : null;
+}
+
+function clearChipSelection(container) {
+  container.querySelectorAll(".select").forEach((el) => el.classList.remove("select"));
+}
+
+function buildNavbarCategories() {
+  const group = document.querySelector(".nav-group");
+  group.querySelectorAll(".nav-button:not(.all)").forEach((b) => b.remove());
+  getCategories().forEach((name) => {
+    const btn = document.createElement("button");
+    btn.className = "nav-button cat-filter";
+    btn.textContent = name;
+    group.appendChild(btn);
+  });
+}
+
+// add custom category
+addCatBtn.addEventListener("click", () => {
+  const name = newCatInput.value.trim();
+  if (name.length < 3) {
+    showToast("نام دسته باید حداقل ۳ کاراکتر باشد.", "error");
+    return;
+  }
+  const res = addCategory(name);
+  if (!res.ok) {
+    showToast(res.msg, "error");
+    return;
+  }
+  newCatInput.value = "";
+  rebuildCategoryUI();
+  showToast(`دسته «${name}» اضافه شد.`, "success");
+});
+
+newCatInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") addCatBtn.click();
+});
+
+rebuildCategoryUI();
 
 // show add task popup
 addButton.addEventListener("click", () => {
-  addTaskCart.style.display = "block";
-  cover.classList.add("disabled");
+  openPopup(addTaskCart);
 });
+
 // close button
 cancelBtn.addEventListener("click", () => {
-  addTaskCart.style.display = "none";
-  cover.classList.remove("disabled");
-  clearSubjectBtn();
+  closePopups();
+  clearChipSelection(subjectsWrap);
   taskInput.value = "";
+  dueInput.value = "";
 });
-// escape HTML to prevent XSS when rendering user input
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
-// add button
+// add task
 doneBtn.addEventListener("click", () => {
   const value = taskInput.value.trim();
   if (value.length < 3) {
-    alert("عنوان وظیفه باید حداقل ۳ کاراکتر باشد.");
+    showToast("عنوان وظیفه باید حداقل ۳ کاراکتر باشد.", "error");
     return;
   }
-  const selected = subjects.find((e) => e.classList.contains("select"));
-  if (!selected) {
-    alert("لطفاً یک دسته انتخاب کنید.");
+  const subject = selectedChipText(subjectsWrap, ".subject");
+  if (!subject) {
+    showToast("لطفاً یک دسته انتخاب کنید.", "error");
     return;
   }
+  const due = dueInput.value;
+  if (due && !isValidFutureDate(due)) {
+    showToast("تاریخ سررسید نامعتبر است یا در گذشته قرار دارد.", "error");
+    return;
+  }
+
   const newTask = {
     id: new Date().getTime(),
     text: value,
-    subject: selected.innerText,
+    subject,
     status: "inprogress",
+    dueDate: due || null,
     createAt: new Date().toISOString(),
   };
 
   updateTasks(newTask);
-  addTaskCart.style.display = "none";
-  cover.classList.remove("disabled");
+  closePopups();
   taskInput.value = "";
-  clearSubjectBtn();
-  chartHandler();
-});
-// add event to subject buttons
-subjects.forEach((element) => {
-  element.addEventListener("click", () => {
-    clearSubjectBtn();
-    element.classList.add("select");
-  });
+  dueInput.value = "";
+  clearChipSelection(subjectsWrap);
 });
 
-function clearSubjectBtn() {
-  subjects.forEach((e) => {
-    if (e.classList[1] === "select") {
-      e.classList.remove("select");
-    }
-  });
-}
-
-const displayTasks = () => {
+// ---------- Rendering ----------
+var displayTasks = () => {
   let tasks = getTasks();
 
   if (searchInputValue.length !== 0) {
-    tasks = tasks.filter((t) => {
-      if (t.text.includes(searchInputValue)) return t;
-    });
+    const q = searchInputValue.toLowerCase();
+    tasks = tasks.filter(
+      (t) => t.text.toLowerCase().includes(q) || t.subject.toLowerCase().includes(q)
+    );
   }
 
-  if (navbarValue !== 0) {
-    if (navbarValue === 1) {
-      tasks = tasks.filter((t) => t.subject === "کاری");
-    } else if (navbarValue === 2) {
-      tasks = tasks.filter((t) => t.subject === "شخصی");
-    } else if (navbarValue === 3) {
-      tasks = tasks.filter((t) => t.subject === "مطالعه");
-    } else if (navbarValue === 4) {
-      tasks = tasks.filter((t) => t.subject === "ورزش");
-    }
+  if (navbarValue !== "") {
+    tasks = tasks.filter((t) => t.subject === navbarValue);
   }
 
   if (filterValue !== 0) {
-    if (filterValue === 1) {
-      tasks = tasks.filter((t) => t.status === "done");
-    } else if (filterValue === 2) {
-      tasks = tasks.filter((t) => t.status === "inprogress");
-    }
+    tasks = tasks.filter((t) =>
+      filterValue === 1 ? t.status === "done" : t.status === "inprogress"
+    );
   }
 
-  taskList.innerHTML = "";
+  const frag = document.createDocumentFragment();
   tasks.forEach((task) => {
-    taskList.innerHTML += `<div class="task-item ${
-      task.status === "done" ? "checked" : ""
-    }" id="${task.id}">
-    <div class="task-checkbox ${
-      task.status === "done" ? "checked" : ""
-    }" onclick="checkTask(this)">${
-      task.status === "done"
-        ? `<svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="white"
-          stroke-width="3"
-        >
-          <polyline points="20 6 9 17 4 12"></polyline>
-        </svg>`
-        : ""
-    }</div>
-    <div class="task-content">
-      <div class="task-title ${task.status === "done" ? "checked" : ""}">${escapeHtml(
-      task.text
-    )}</div>
-      <span class="task-category">${escapeHtml(task.subject)}</span>
-    </div>
-    <div class="task-actions">
-      <button class="action-button edit" title="ویرایش وظیفه" onclick="editTask(this)">
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-        >
-          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-        </svg>
-      </button>
-      <button class="action-button delete" title="حذف وظیفه" onclick="deleteTask(this)">
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-        >
-          <polyline points="3 6 5 6 21 6"></polyline>
-          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-        </svg>
-      </button>
-    </div>
-  </div>`;
+    const item = document.createElement("div");
+    item.className = `task-item${task.status === "done" ? " checked" : ""}`;
+    item.dataset.id = task.id;
+
+    const due = getDueInfo(task);
+    item.innerHTML = `
+      <div class="task-checkbox${task.status === "done" ? " checked" : ""}" data-action="check">${
+        task.status === "done"
+          ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>`
+          : ""
+      }</div>
+      <div class="task-content">
+        <div class="task-title${task.status === "done" ? " checked" : ""}">${escapeHtml(task.text)}</div>
+        <div class="task-meta">
+          <span class="task-category">${escapeHtml(task.subject)}</span>
+          ${
+            due
+              ? `<span class="task-due ${due.cls}" title="${escapeHtml(due.title)}">${due.text}</span>`
+              : ""
+          }
+        </div>
+      </div>
+      <div class="task-actions">
+        <button class="action-button edit" title="ویرایش وظیفه" data-action="edit">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+          </svg>
+        </button>
+        <button class="action-button delete" title="حذف وظیفه" data-action="delete">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+        </button>
+      </div>`;
+    frag.appendChild(item);
   });
+
+  taskList.innerHTML = "";
+  if (tasks.length === 0) {
+    taskList.innerHTML = `<div class="empty-state">وظیفه‌ای برای نمایش وجود ندارد.</div>`;
+  }
+  taskList.appendChild(frag);
 };
+
+// Event delegation for check / edit / delete (single listener, no inline onclick)
+taskList.addEventListener("click", (e) => {
+  const actionEl = e.target.closest("[data-action]");
+  if (!actionEl) return;
+  const item = actionEl.closest(".task-item");
+  if (!item) return;
+  const id = +item.dataset.id;
+  const action = actionEl.dataset.action;
+  if (action === "check") checkTask(id);
+  else if (action === "delete") deleteTask(id);
+  else if (action === "edit") editTask(id);
+});
 
 function updateTasks(task) {
   const tasks = getTasks();
@@ -205,119 +253,136 @@ function updateTasks(task) {
   chartHandler();
 }
 
-function checkTask(task) {
+function checkTask(id) {
   const tasks = getTasks();
-
   tasks.forEach((t) => {
-    if (t.id === +task.parentElement.id) {
+    if (t.id === id) {
       t.status = t.status === "inprogress" ? "done" : "inprogress";
     }
   });
-
   saveTasks(tasks);
   displayTasks();
   chartHandler();
 }
 
-function deleteTask(task) {
+// delete with undo (toast action restores the removed task)
+function deleteTask(id) {
   let tasks = getTasks();
-  tasks = tasks.filter((t) => t.id !== +task.parentElement.parentElement.id);
+  const index = tasks.findIndex((t) => t.id === id);
+  if (index === -1) return;
+  const [removed] = tasks.splice(index, 1);
   saveTasks(tasks);
   displayTasks();
   chartHandler();
+  showToast("وظیفه حذف شد.", "info", {
+    label: "بازگردانی",
+    onClick: () => {
+      const current = getTasks();
+      current.splice(Math.min(index, current.length), 0, removed);
+      saveTasks(current);
+      displayTasks();
+      chartHandler();
+      showToast("وظیفه بازگردانده شد.", "success");
+    },
+  });
 }
 
+// ---------- Edit popup ----------
 const editTaskCart = document.querySelector(".popup-container-edit");
 const editDoneBtn = document.querySelector(".edit-done");
 const editCancelBtn = document.querySelector(".edit-cancel");
-const subjectEdit = [...document.querySelectorAll(".subject-edit")];
 const editInput = document.querySelector(".task-input-edit");
+const editDueInput = document.querySelector(".due-input-edit");
 
-let editAbortController = null;
+let editingTaskId = null;
 
-function editTask(task) {
-  let tasks = getTasks();
-  let currentTaskIndex = tasks.findIndex(
-    (t) => t.id === +task.parentElement.parentElement.id
-  );
-  if (currentTaskIndex === -1) return;
-
-  editTaskCart.style.display = "block";
+function openPopup(popup) {
+  popup.style.display = "block";
   cover.classList.add("disabled");
-  editInput.value = tasks[currentTaskIndex].text;
-  clearSubjectEditBtn();
-  subjectEdit.forEach((s) => {
-    if (s.innerText === tasks[currentTaskIndex].subject) {
-      s.classList.add("select");
-    }
-  });
-
-  // remove previously attached listeners to avoid stacking handlers
-  if (editAbortController) editAbortController.abort();
-  editAbortController = new AbortController();
-  const signal = editAbortController.signal;
-
-  editDoneBtn.addEventListener(
-    "click",
-    () => {
-      const value = editInput.value.trim();
-      if (value.length < 3) {
-        alert("عنوان وظیفه باید حداقل ۳ کاراکتر باشد.");
-        return;
-      }
-      const selectedSubject = subjectEdit.find((e) =>
-        e.classList.contains("select")
-      );
-      if (!selectedSubject) {
-        alert("لطفاً یک دسته انتخاب کنید.");
-        return;
-      }
-
-      tasks[currentTaskIndex].text = value;
-      tasks[currentTaskIndex].subject = selectedSubject.innerText;
-
-      saveTasks(tasks);
-      displayTasks();
-
-      clearSubjectEditBtn();
-      editInput.value = "";
-      editTaskCart.style.display = "none";
-      cover.classList.remove("disabled");
-    },
-    { signal }
-  );
-  chartHandler();
 }
 
-subjectEdit.forEach((element) => {
-  element.addEventListener("click", () => {
-    clearSubjectEditBtn();
-    element.classList.add("select");
-  });
-});
-
-function clearSubjectEditBtn() {
-  subjectEdit.forEach((e) => {
-    if (e.classList[1] === "select") {
-      e.classList.remove("select");
-    }
-  });
-}
-
-editCancelBtn.addEventListener("click", () => {
-  clearSubjectEditBtn();
-  editInput.value = "";
+function closePopups() {
+  addTaskCart.style.display = "none";
   editTaskCart.style.display = "none";
   cover.classList.remove("disabled");
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closePopups();
 });
 
+cover.addEventListener("click", (e) => {
+  if (e.target === cover) closePopups();
+});
+
+function editTask(id) {
+  const tasks = getTasks();
+  const task = tasks.find((t) => t.id === id);
+  if (!task) return;
+  editingTaskId = id;
+
+  openPopup(editTaskCart);
+  editInput.value = task.text;
+  editDueInput.value = task.dueDate || "";
+  clearChipSelection(subjectsEditWrap);
+  subjectsEditWrap.querySelectorAll(".subject-edit").forEach((s) => {
+    if (s.textContent.trim() === task.subject) s.classList.add("select");
+  });
+}
+
+editDoneBtn.addEventListener("click", () => {
+  if (editingTaskId === null) return;
+  const value = editInput.value.trim();
+  if (value.length < 3) {
+    showToast("عنوان وظیفه باید حداقل ۳ کاراکتر باشد.", "error");
+    return;
+  }
+  const subject = selectedChipText(subjectsEditWrap, ".subject-edit");
+  if (!subject) {
+    showToast("لطفاً یک دسته انتخاب کنید.", "error");
+    return;
+  }
+  const due = editDueInput.value;
+  if (due && !isValidFutureDate(due, true)) {
+    showToast("تاریخ سررسید نامعتبر است.", "error");
+    return;
+  }
+
+  const tasks = getTasks();
+  const task = tasks.find((t) => t.id === editingTaskId);
+  if (task) {
+    task.text = value;
+    task.subject = subject;
+    task.dueDate = due || null;
+    saveTasks(tasks);
+  }
+  editingTaskId = null;
+  clearChipSelection(subjectsEditWrap);
+  editInput.value = "";
+  editDueInput.value = "";
+  closePopups();
+  displayTasks();
+  chartHandler();
+  showToast("وظیفه به‌روزرسانی شد.", "success");
+});
+
+editCancelBtn.addEventListener("click", () => {
+  editingTaskId = null;
+  clearChipSelection(subjectsEditWrap);
+  editInput.value = "";
+  editDueInput.value = "";
+  closePopups();
+});
+
+// ---------- Search ----------
 const searchInput = document.querySelector(".search-input");
 
-searchInput.addEventListener("keyup", (e) => {
-  searchInputValue = e.target.value;
+searchInput.addEventListener("input", (e) => {
+  searchInputValue = e.target.value.trim();
   displayTasks();
 });
 
+// ---------- Stats / progress chart ----------
 const progressText = document.querySelector(".progress-text");
 const circleProgress = document.querySelector(".circle-progress");
 
@@ -328,8 +393,8 @@ const completedValue = document.querySelector("#completed");
 function chartHandler() {
   const tasks = getTasks();
 
-  let pendingCount = tasks.filter((t) => t.status === "inprogress").length;
-  let completedCount = tasks.filter((t) => t.status === "done").length;
+  const pendingCount = tasks.filter((t) => t.status === "inprogress").length;
+  const completedCount = tasks.filter((t) => t.status === "done").length;
 
   totalValue.innerText = tasks.length;
   pendingValue.innerText = pendingCount;
@@ -338,7 +403,7 @@ function chartHandler() {
   progressText.innerText =
     tasks.length !== 0
       ? "%" + Math.floor((100 / tasks.length) * completedCount)
-      : "%" + 0;
+      : "%0";
   circleProgress.style.strokeDashoffset =
     tasks.length !== 0
       ? Math.floor(330 - (330 / tasks.length) * completedCount)
@@ -347,78 +412,59 @@ function chartHandler() {
 
 chartHandler();
 
+// ---------- Status filters ----------
 const filterBtn = [...document.querySelectorAll(".filter-btn")];
 
 filterBtn.forEach((e) => {
   e.addEventListener("click", () => {
-    if (e.id === "done") {
-      filterValue = 1;
-      clearFilterBtn();
-      e.classList.add("active");
-    } else if (e.id === "inprogress") {
-      filterValue = 2;
-      clearFilterBtn();
-      e.classList.add("active");
-    } else {
-      filterValue = 0;
-      clearFilterBtn();
-      e.classList.add("active");
-    }
+    if (e.id === "done") filterValue = 1;
+    else if (e.id === "inprogress") filterValue = 2;
+    else filterValue = 0;
+    filterBtn.forEach((b) => b.classList.remove("active"));
+    e.classList.add("active");
     displayTasks();
   });
 });
 
-function clearFilterBtn() {
-  filterBtn.forEach((e) => {
-    if (e.classList[1] === "active") {
-      e.classList.remove("active");
-    }
-  });
-}
+// ---------- Navbar category filters (delegation) ----------
+const navGroup = document.querySelector(".nav-group");
 
-const navbarBtn = [...document.querySelectorAll(".nav-button")];
-
-navbarBtn.forEach((e) => {
-  e.addEventListener("click", () => {
-    if (e.innerText == "کاری") {
-      navbarValue = 1;
-      clearNavBtn();
-      e.classList.add("active");
-    } else if (e.innerText === "شخصی") {
-      navbarValue = 2;
-      clearNavBtn();
-      e.classList.add("active");
-    } else if (e.innerText === "مطالعه") {
-      navbarValue = 3;
-      clearNavBtn();
-      e.classList.add("active");
-    } else if (e.innerText === "ورزش") {
-      navbarValue = 4;
-      clearNavBtn();
-      e.classList.add("active");
-    } else {
-      navbarValue = 0;
-      clearNavBtn();
-      e.classList.add("active");
-    }
-    displayTasks();
-  });
+navGroup.addEventListener("click", (e) => {
+  const btn = e.target.closest(".nav-button");
+  if (!btn) return;
+  navbarValue = btn.classList.contains("all") ? "" : btn.textContent.trim();
+  navGroup.querySelectorAll(".active").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  displayTasks();
 });
 
-function clearNavBtn() {
-  navbarBtn.forEach((e) => {
-    if (e.classList[1] === "active") {
-      e.classList.remove("active");
-    }
-  });
-}
-
+// ---------- Storage ----------
 function saveTasks(tasks) {
-  localStorage.setItem("Tasks-dashboard", JSON.stringify(tasks));
+  try {
+    localStorage.setItem("Tasks-dashboard", JSON.stringify(tasks));
+  } catch (err) {
+    showToast("ذخیره وظایف در حافظه محلی ناموفق بود.", "error");
+  }
 }
 
 function getTasks() {
-  return JSON.parse(localStorage.getItem("Tasks-dashboard")) || [];
+  try {
+    return JSON.parse(localStorage.getItem("Tasks-dashboard")) || [];
+  } catch (e) {
+    return [];
+  }
 }
+
+// ---------- Backup / restore buttons ----------
+document.querySelector(".backup-download").addEventListener("click", downloadBackup);
+
+const restoreInput = document.querySelector(".backup-restore");
+document.querySelector(".backup-restore-btn").addEventListener("click", () => {
+  restoreInput.value = "";
+  restoreInput.click();
+});
+restoreInput.addEventListener("change", () => {
+  if (restoreInput.files[0]) readBackupFile(restoreInput.files[0]);
+});
 
 displayTasks();
