@@ -13,6 +13,16 @@ const subjectsEditWrap = document.querySelector(".subjects-edit");
 const newCatInput = document.querySelector(".new-cat-input");
 const addCatBtn = document.querySelector(".add-cat-btn");
 
+// Due-date inputs: with the Jalali picker the ISO date lives in dataset.iso and
+// the visible value is Persian text; without it, input.value is the ISO date.
+function getDue(input) {
+  return input.dataset.iso !== undefined ? input.dataset.iso : input.value;
+}
+function setDue(input, iso) {
+  if (input._jalaliPicker) input._jalaliPicker.setValue(iso);
+  else input.value = iso || "";
+}
+
 let filterValue = 0;
 let navbarValue = "";
 let searchInputValue = "";
@@ -126,7 +136,7 @@ cancelBtn.addEventListener("click", () => {
   closePopups();
   clearChipSelection(subjectsWrap);
   taskInput.value = "";
-  dueInput.value = "";
+  setDue(dueInput, "");
 });
 
 // add task
@@ -141,7 +151,7 @@ doneBtn.addEventListener("click", () => {
     showToast("لطفاً یک دسته انتخاب کنید.", "error");
     return;
   }
-  const due = dueInput.value;
+  const due = getDue(dueInput);
   if (due && !isValidFutureDate(due)) {
     showToast("تاریخ سررسید نامعتبر است یا در گذشته قرار دارد.", "error");
     return;
@@ -159,7 +169,7 @@ doneBtn.addEventListener("click", () => {
   updateTasks(newTask);
   closePopups();
   taskInput.value = "";
-  dueInput.value = "";
+  setDue(dueInput, "");
   clearChipSelection(subjectsWrap);
 });
 
@@ -323,7 +333,7 @@ function editTask(id) {
 
   openPopup(editTaskCart);
   editInput.value = task.text;
-  editDueInput.value = task.dueDate || "";
+  setDue(editDueInput, task.dueDate || "");
   clearChipSelection(subjectsEditWrap);
   subjectsEditWrap.querySelectorAll(".subject-edit").forEach((s) => {
     if (s.textContent.trim() === task.subject) s.classList.add("select");
@@ -342,7 +352,7 @@ editDoneBtn.addEventListener("click", () => {
     showToast("لطفاً یک دسته انتخاب کنید.", "error");
     return;
   }
-  const due = editDueInput.value;
+  const due = getDue(editDueInput);
   if (due && !isValidFutureDate(due, true)) {
     showToast("تاریخ سررسید نامعتبر است.", "error");
     return;
@@ -359,7 +369,7 @@ editDoneBtn.addEventListener("click", () => {
   editingTaskId = null;
   clearChipSelection(subjectsEditWrap);
   editInput.value = "";
-  editDueInput.value = "";
+  setDue(editDueInput, "");
   closePopups();
   displayTasks();
   chartHandler();
@@ -370,7 +380,7 @@ editCancelBtn.addEventListener("click", () => {
   editingTaskId = null;
   clearChipSelection(subjectsEditWrap);
   editInput.value = "";
-  editDueInput.value = "";
+  setDue(editDueInput, "");
   closePopups();
 });
 

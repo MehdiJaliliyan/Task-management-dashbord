@@ -173,6 +173,71 @@ function downloadBackup() {
   showToast("پشتیبان با موفقیت دانلود شد.", "success");
 }
 
+const TASK_STATUSES = ["inprogress", "done"];
+
+// Pure function: checks a parsed backup object and returns clean data.
+// Invalid tasks are skipped (and counted) instead of breaking the app.
+// -> { ok: true, tasks, categories, skipped }  |  { ok: false, msg }
+function validateBackup(data) {
+  if (!data || typeof data !== "object" || !Array.isArray(data.tasks)) {
+    return { ok: false, msg: "ساختار فایل پشتیبان نامعتبر است (بخش tasks یافت نشد)." };
+  }
+  const seen = new Set();
+  const tasks = [];
+  let skipped = 0;
+  data.tasks.forEach((t) => {
+    const valid =
+      t &&
+      typeof t === "object" &&
+      Number.isFinite(t.id) &&
+      !seen.has(t.id) &&
+      typeof t.text === "string" &&
+      t.text.trim().length > 0 &&
+      typeof t.subject === "string" &&
+      t.subject.trim().length > 0 &&
+      TASK_STATUSES.includes(t.status) &&
+      (t.dueDate == null || t.dueDate === "" || (typeof t.dueDate === "string" && isValidFutureDate(t.dueDate, true)));
+    if (!valid) {
+      skipped++;
+      return;
+    }
+    seen.add(t.id);
+    tasks.push({
+      id: t.id,
+      text: t.text.trim(),
+      subject: t.subject.trim(),
+      status: t.status,
+      dueDate: t.dueDate || null,
+      createAt: typeof t.createAt === "string" ? t.createAt : new Date().toISOString(),
+    });
+  });
+  if (data.tasks.length > 0 && tasks.length === 0) {
+    return { ok: false, msg: "هیچ وظیفه معتبری در فایل پشتیبان پیدا نشد." };
+  }
+
+  // categories: use the file's list (or the current one) + any category used by a task
+  let categories = Array.isArray(data.categories)
+    ? data.categories.filter((c) => typeof c === "string" && c.trim()).map((c) => c.trim())
+    : [];
+  if (categories.length === 0) categories = getCategories();
+  tasks.forEach((t) => {
+    if (!categories.includes(t.subject)) categories.push(t.subject);
+  });
+  categories = [...new Set(categories)];
+
+  return { ok: true, tasks, categories, skipped };
+}
+
+function commitBackup(result) {
+  saveTasks(result.tasks);
+  saveCategories(result.categories);
+  rebuildCategoryUI();
+  displayTasks();
+  chartHandler();
+  const skippedNote = result.skipped ? ` — ${result.skipped} مورد نامعتبر نادیده گرفته شد` : "";
+  showToast(`بازیابی انجام شد (${result.tasks.length} وظیفه)${skippedNote}.`, "success");
+}
+
 function applyBackup(raw) {
   let data;
   try {
@@ -181,19 +246,22 @@ function applyBackup(raw) {
     showToast("فایل پشتیبان معتبر نیست.", "error");
     return;
   }
-  const tasks = Array.isArray(data.tasks) ? data.tasks : null;
-  if (!tasks) {
-    showToast("ساختار فایل پشتیبان نامعتبر است (بخش tasks یافت نشد).", "error");
+  const result = validateBackup(data);
+  if (!result.ok) {
+    showToast(result.msg, "error");
     return;
   }
-  saveTasks(tasks);
-  if (Array.isArray(data.categories) && data.categories.length > 0) {
-    saveCategories(data.categories);
-    rebuildCategoryUI();
+  const current = getTasks().length;
+  if (current === 0) {
+    commitBackup(result);
+    return;
   }
-  displayTasks();
-  chartHandler();
-  showToast(`بازیابی انجام شد (${tasks.length} وظیفه).`, "success");
+  // Restore replaces everything: ask first (toast with a confirm button, no alert)
+  showToast(
+    `${result.tasks.length} وظیفه در فایل هست. بازیابی، ${current} وظیفه فعلی را جایگزین می‌کند.`,
+    "info",
+    { label: "جایگزین کن", onClick: () => commitBackup(result) }
+  );
 }
 
 function readBackupFile(file) {

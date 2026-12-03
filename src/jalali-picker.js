@@ -2,8 +2,9 @@
 // Replaces the native <input type="date"> (Gregorian browser picker) with a
 // fully Persian calendar popup: Jalali month grid, Persian digits/names,
 // keyboard navigation, quick actions (today / clear).
-// Stores the chosen value back as a Gregorian "YYYY-MM-DD" string in the
-// hidden input so the rest of the app keeps working unchanged.
+// The input shows the Persian date (e.g. «۲۹ آذر ۱۴۰۵»); the Gregorian
+// "YYYY-MM-DD" value the rest of the app uses lives in input.dataset.iso
+// (read it with picker.iso, write it with picker.setValue(iso)).
 
 const PERSIAN_MONTHS = [
   "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
@@ -15,59 +16,52 @@ function toPersianDigits(str) {
   return String(str).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
 }
 
-// ---------- Jalali <-> Gregorian (Borko standard division algorithms) ----------
-// Exact inverse pair with toJalali() in utils.js.
+// ---------- Jalali -> Gregorian (inverse of toJalali() in utils.js) ----------
 const J_G_M_DAYS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-const J_J_M_EPOCH = [0, 31, 62, 94, 125, 157, 189, 211, 244, 274, 305, 335];
 
 function isGregorianLeap(gy) {
   return (gy % 4 === 0 && gy % 100 !== 0) || gy % 400 === 0;
 }
 
 function jalaliToGregorian(jy, jm, jd) {
-  let gy;
-  if (jy > 979) {
-    gy = 1600;
-    jy -= 979;
-  } else {
-    gy = 621;
-  }
+  jy += 1595;
   let days =
+    -355668 +
     365 * jy +
     Math.floor(jy / 33) * 8 +
     Math.floor(((jy % 33) + 3) / 4) +
     jd +
-    J_J_M_EPOCH[jm - 1];
-  gy += 400 * Math.floor(days / 146097);
+    (jm < 7 ? (jm - 1) * 31 : (jm - 7) * 30 + 186);
+  let gy = 400 * Math.floor(days / 146097);
   days %= 146097;
   if (days > 36524) {
-    gy += 100 * Math.floor((days - 1) / 36524);
-    days = (days - 1) % 36524;
-    if (days > 365) {
-      gy += 4 * Math.floor(days / 1461);
-      days %= 1461;
-      if (days === 365) days = 364;
-    }
+    gy += 100 * Math.floor(--days / 36524);
+    days %= 36524;
+    if (days >= 365) days++;
   }
-  days++; // day-of-year, 1-based
-  for (let gm = 1; gm <= 12; gm++) {
+  gy += 4 * Math.floor(days / 1461);
+  days %= 1461;
+  gy += Math.trunc((days - 1) / 365); // trunc (not floor): days can be 0
+  if (days > 365) days = (days - 1) % 365;
+  let gd = days + 1;
+  let gm = 1;
+  while (gm <= 12) {
     const len = J_G_M_DAYS[gm] + (gm === 2 && isGregorianLeap(gy) ? 1 : 0);
-    if (days <= len) return [gy, gm, days];
-    days -= len;
+    if (gd <= len) break;
+    gd -= len;
+    gm++;
   }
-  return [gy, 12, days];
+  return [gy, gm, gd];
 }
 
-// Number of days in a Jalali month (1-based jm); leap years have 30 in Esfand
+// Number of days in a Jalali month (1-based jm). Esfand has 29 days, or 30 in a leap year:
+// measured as the distance from Esfand 1 to Farvardin 1 of the next year.
 function jalaliMonthLength(jy, jm) {
   if (jm <= 6) return 31;
   if (jm <= 11) return 30;
-  // Esfand: leap check via round-trip conversion of Farvardin 1 next year
-  const [gy] = jalaliToGregorian(jy + 1, 1, 1);
-  const [gyc] = jalaliToGregorian(jy, 12, 1);
-  const diff =
-    (Date.UTC(gy, 0, 1) - Date.UTC(gyc, 0, 1)) / (24 * 60 * 60 * 1000);
-  return diff === 366 ? 30 : 29;
+  const [y1, m1, d1] = jalaliToGregorian(jy, 12, 1);
+  const [y2, m2, d2] = jalaliToGregorian(jy + 1, 1, 1);
+  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
 }
 
 // Which weekday does 1st of Jalali month fall on? 0 = Saturday .. 6 = Friday
@@ -105,9 +99,9 @@ class JalaliDatePicker {
     wrap.hidden = true;
     wrap.innerHTML = `
       <div class="jp-header">
-        <button type="button" class="jp-nav jp-next" aria-label="ماه بعد">&#8249;</button>
-        <span class="jp-title"></span>
         <button type="button" class="jp-nav jp-prev" aria-label="ماه قبل">&#8250;</button>
+        <span class="jp-title"></span>
+        <button type="button" class="jp-nav jp-next" aria-label="ماه بعد">&#8249;</button>
       </div>
       <div class="jp-weekdays">${PERSIAN_WEEKDAYS.map((w) => `<span>${w}</span>`).join("")}</div>
       <div class="jp-grid" role="grid"></div>
@@ -119,12 +113,8 @@ class JalaliDatePicker {
     this.grid = wrap.querySelector(".jp-grid");
     this.titleEl = wrap.querySelector(".jp-title");
 
-    // Position relative to the input's parent
-    const anchor = this.input.parentElement;
-    if (getComputedStyle(anchor).position === "static") {
-      anchor.style.position = "relative";
-    }
-    anchor.appendChild(wrap);
+    // Sits right below the input, in normal flow (works inside any popup)
+    this.input.insertAdjacentElement("afterend", wrap);
   }
 
   _bind() {
@@ -132,7 +122,10 @@ class JalaliDatePicker {
     this.input.addEventListener("click", () => this.open());
     this.input.addEventListener("change", () => this._syncFromInput());
     this.input.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") this.close();
+      if (e.key === "Escape" && !this.el.hidden) {
+        e.stopPropagation();
+        this.close();
+      }
       if (e.key === "Enter" && !this.el.hidden) e.preventDefault();
     });
     this.el.addEventListener("click", (e) => this._onClick(e));
@@ -143,8 +136,12 @@ class JalaliDatePicker {
     });
   }
 
+  get iso() {
+    return this.input.dataset.iso || "";
+  }
+
   _syncFromInput() {
-    const j = gregorianStrToJalali(this.input.value);
+    const j = this.iso ? gregorianStrToJalali(this.iso) : null;
     this.selected = j;
     if (j) this.view = [j[0], j[1]];
   }
@@ -212,23 +209,23 @@ class JalaliDatePicker {
     this.grid.replaceChildren(frag);
   }
 
-  _setJalaliLabel(iso) {
+  // Single place that updates the stored ISO value and the visible Persian text
+  _commit(iso) {
     if (iso) {
       const [jy, jm, jd] = gregorianStrToJalali(iso);
-      this.input.dataset.jalaliLabel = `${toPersianDigits(jd)} ${PERSIAN_MONTHS[jm - 1]} ${toPersianDigits(jy)}`;
-      this.input.placeholder = this.input.dataset.jalaliLabel;
+      this.input.dataset.iso = iso;
+      this.input.value = `${toPersianDigits(jd)} ${PERSIAN_MONTHS[jm - 1]} ${toPersianDigits(jy)}`;
     } else {
-      this.input.dataset.jalaliLabel = "";
-      this.input.placeholder = "انتخاب تاریخ شمسی";
+      this.input.dataset.iso = "";
+      this.input.value = "";
     }
   }
 
-  // Public: set the input value from code (e.g. when opening the edit popup
-  // with an existing due date) and refresh the Persian label.
+  // Public: set the due date from code (e.g. when opening the edit popup with
+  // an existing due date, or resetting the form). iso = "YYYY-MM-DD" or "".
   setValue(iso) {
-    this.input.value = iso || "";
+    this._commit(iso && gregorianStrToJalali(iso) ? iso : "");
     this._syncFromInput();
-    this._setJalaliLabel(iso || "");
   }
 
   _select(jy, jm, jd) {
@@ -237,9 +234,7 @@ class JalaliDatePicker {
       return;
     }
     this.selected = [jy, jm, jd];
-    const iso = jalaliToStr(jy, jm, jd);
-    this.input.value = iso;
-    this._setJalaliLabel(iso);
+    this._commit(jalaliToStr(jy, jm, jd));
     this.input.dispatchEvent(new Event("change", { bubbles: true }));
     this.close();
     this.input.blur();
@@ -258,8 +253,7 @@ class JalaliDatePicker {
     }
     if (btn.classList.contains("jp-clear")) {
       this.selected = null;
-      this.input.value = "";
-      this._setJalaliLabel("");
+      this._commit("");
       this.input.dispatchEvent(new Event("change", { bubbles: true }));
       return this.close();
     }
@@ -280,7 +274,10 @@ class JalaliDatePicker {
       if (e.key === "ArrowDown") next = cur - 7;
       if (next >= 0 && next < focusables.length) focusables[next].focus();
     }
-    if (e.key === "Escape") this.close();
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      this.close();
+    }
   }
 }
 
@@ -292,7 +289,9 @@ function initJalaliPickers() {
     el.readOnly = true;
     el.placeholder = "انتخاب تاریخ شمسی";
     el.classList.add("jalali-trigger");
-    el._jalaliPicker = new JalaliDatePicker(el);
+    el._jalaliPicker = new JalaliDatePicker(el, {
+      minFuture: !el.classList.contains("due-input-edit"),
+    });
   });
 }
 

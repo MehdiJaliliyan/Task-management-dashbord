@@ -7,14 +7,26 @@ const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const utilsSrc = fs.readFileSync(path.join(root, "src/utils.js"), "utf8");
 const scriptSrc = fs.readFileSync(path.join(root, "src/script.js"), "utf8");
+const pickerSrc = fs.readFileSync(path.join(root, "src/jalali-picker.js"), "utf8");
 
-function boot() {
+// Dates relative to "today" so the tests never expire
+const iso = (offsetDays) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+function boot({ picker = false } = {}) {
   const dom = new JSDOM(html, { runScripts: "outside-only", url: "http://localhost/" });
   const w = dom.window;
   // minimal polyfills for jsdom gaps used by the app
   if (!w.URL.createObjectURL) w.URL.createObjectURL = () => "blob:fake";
   if (!w.URL.revokeObjectURL) w.URL.revokeObjectURL = () => {};
   w.eval(utilsSrc);
+  if (picker) {
+    w.eval(pickerSrc);
+    w.initJalaliPickers(); // jsdom never fires DOMContentLoaded for us here
+  }
   w.eval(scriptSrc);
   return { dom, w, d: w.document };
 }
@@ -78,10 +90,10 @@ function toasts(d) { return [...d.querySelectorAll(".toast")].map(t => t.textCon
   click(w, d.querySelector(".add-button"));
   setVal(w, d.querySelector(".task-input"), "با ددلاین");
   click(w, d.querySelector(".subject"));
-  d.querySelector(".due-input").value = "2026-12-20";
+  d.querySelector(".due-input").value = iso(10);
   click(w, d.querySelector(".done"));
   const due = d.querySelector(".task-due");
-  assert.ok(due && due.textContent.includes("1405"), "jalali year in badge: " + (due && due.textContent));
+  assert.ok(due && due.textContent.includes(w.formatPersianDate(iso(10))), "jalali date in badge: " + (due && due.textContent));
   console.log("PASS due date");
 }
 
@@ -153,6 +165,74 @@ function toasts(d) { return [...d.querySelectorAll(".toast")].map(t => t.textCon
   w.applyBackup("{invalid json");
   assert.ok(toasts(d).some(t => t.includes("نامعتبر") || t.includes("معتبر نیست")));
   console.log("PASS backup/restore");
+}
+
+// ---- 9. Restore: malformed items skipped, existing data needs confirmation ----
+{
+  const { w, d } = boot();
+  const task = (id, text) => ({ id, text, subject: "کاری", status: "inprogress", dueDate: null, createAt: new Date().toISOString() });
+  // first restore into an empty app: applied directly; the bad item is skipped, not fatal
+  w.applyBackup(JSON.stringify({ tasks: [task(1, "اولی"), { id: 2 }] }));
+  assert.strictEqual(d.querySelectorAll(".task-item").length, 1);
+  assert.ok(toasts(d).some(t => t.includes("1 مورد نامعتبر")), "skipped count reported");
+
+  // restoring again over existing data: nothing changes until the user confirms
+  w.applyBackup(JSON.stringify({ tasks: [task(10, "جایگزین۱"), task(11, "جایگزین۲")] }));
+  assert.strictEqual(d.querySelectorAll(".task-item").length, 1, "not replaced yet");
+  assert.strictEqual(d.querySelector(".task-title").textContent, "اولی");
+  const confirmBtn = [...d.querySelectorAll(".toast-action")].find(b => b.textContent === "جایگزین کن");
+  assert.ok(confirmBtn, "confirm button shown");
+  click(w, confirmBtn);
+  assert.strictEqual(d.querySelectorAll(".task-item").length, 2, "replaced after confirm");
+
+  // a file with no valid tasks must not wipe anything
+  w.applyBackup(JSON.stringify({ tasks: [{ nonsense: true }] }));
+  assert.strictEqual(d.querySelectorAll(".task-item").length, 2);
+  assert.ok(toasts(d).some(t => t.includes("هیچ وظیفه معتبری")));
+  console.log("PASS backup validation + confirm");
+}
+
+// ---- 10. Jalali picker is wired into the add / edit flow ----
+{
+  const { w, d } = boot({ picker: true });
+  const dueEl = d.querySelector(".due-input");
+  const picker = dueEl._jalaliPicker;
+  assert.ok(picker, "picker attached to add popup input");
+  assert.ok(d.querySelector(".due-input-edit")._jalaliPicker, "picker attached to edit popup input");
+
+  // open popup + picker, pick "today"
+  click(w, d.querySelector(".add-button"));
+  click(w, dueEl);
+  assert.strictEqual(d.querySelector(".jalali-picker").hidden, false, "calendar opens");
+  click(w, d.querySelector(".jp-today"));
+  assert.strictEqual(dueEl.dataset.iso, iso(0), "ISO stored for the app");
+  assert.ok(/[۰-۹]/.test(dueEl.value), "visible value is Persian: " + dueEl.value);
+
+  // Escape closes only the calendar, not the whole popup
+  click(w, dueEl);
+  dueEl.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  assert.strictEqual(d.querySelector(".jalali-picker").hidden, true);
+  assert.strictEqual(d.querySelector(".popup-container").style.display, "block", "popup still open");
+
+  // save the task: due date used, form reset (no stale date left in the picker)
+  setVal(w, d.querySelector(".task-input"), "با تقویم شمسی");
+  click(w, d.querySelector(".subject"));
+  click(w, d.querySelector(".done"));
+  const badge = d.querySelector(".task-due");
+  assert.ok(badge && badge.textContent.includes(w.formatPersianDate(iso(0))), "badge shows jalali date");
+  assert.strictEqual(dueEl.value, "");
+  assert.strictEqual(dueEl.dataset.iso, "");
+
+  // edit popup shows the existing date in Persian, and clearing it works
+  click(w, d.querySelector(".action-button.edit"));
+  const editEl = d.querySelector(".due-input-edit");
+  assert.strictEqual(editEl.dataset.iso, iso(0));
+  assert.ok(/[۰-۹]/.test(editEl.value));
+  click(w, editEl);
+  click(w, d.querySelectorAll(".jp-clear")[1]);
+  click(w, d.querySelector(".edit-done"));
+  assert.strictEqual(d.querySelector(".task-due"), null, "due date removed");
+  console.log("PASS jalali picker integration");
 }
 
 console.log("\nAll integration tests passed ✔");
